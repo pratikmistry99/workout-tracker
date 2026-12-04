@@ -1,7 +1,7 @@
 // Offline support. Pages: network first, so a new deploy shows up right away,
 // with the cached copy as the fallback in a gym with no signal.
 // Hashed build assets and fonts: served from cache once fetched.
-const CACHE = 'workout-v4';
+const CACHE = 'workout-v5';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
