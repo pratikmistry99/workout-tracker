@@ -3,6 +3,7 @@ import { Play, ChevronRight, Flame, Scale, Plus, AlertCircle, Timer } from 'luci
 import { WORKOUT_COLORS, MUSCLES, getMuscles } from '../data/workouts';
 import { muscleSets, sessionsInWeek, weekStart, sessionStats, computeStreak, greeting, formatDuration } from '../lib/training';
 import { MuscleTags, Sheet } from './ui';
+import { ReadinessCard } from './ReadinessCard';
 
 function estimateMinutes(workout) {
   const secs = workout.exercises.reduce((acc, e) => acc + e.sets * ((e.restTime || 90) + 40), 0);
@@ -176,7 +177,7 @@ function BodyweightCard({ entries, onLog }) {
           <div className="label">Bodyweight</div>
           {latest ? (
             <div className="flex items-baseline gap-2">
-              <span className="num text-2xl font-bold">{latest.weight}</span>
+              <span className="num text-2xl font-bold">{Math.round(latest.weight * 10) / 10}</span>
               <span className="text-xs text-zinc-500">lb</span>
               {change !== null && <span className={`text-xs font-semibold whitespace-nowrap ${change >= 0 ? 'text-lime-400' : 'text-zinc-400'}`}>{change > 0 ? '+' : ''}{change} / 30d</span>}
             </div>
@@ -185,35 +186,45 @@ function BodyweightCard({ entries, onLog }) {
           )}
         </div>
         <Sparkline values={entries.slice(-20).map((e) => e.weight)} />
-        <button onClick={() => { setValue(latest ? String(latest.weight) : ''); setOpen(true); }} className="icon-btn" aria-label="Log bodyweight">
+        <button onClick={() => { setValue(latest ? String(Math.round(latest.weight * 10) / 10) : ''); setOpen(true); }} className="icon-btn" aria-label="Log bodyweight">
           <Plus className="w-5 h-5" />
         </button>
       </div>
       {open && (
         <Sheet title="Log bodyweight" onClose={() => setOpen(false)}>
-          <input
-            autoFocus
-            inputMode="decimal"
-            value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ''))}
-            placeholder="180"
-            className="w-full bg-transparent text-center num text-7xl font-bold outline-none placeholder:text-zinc-700 py-4"
-          />
-          <div className="text-center text-sm text-zinc-500 mb-6">lb · today</div>
-          <button
-            disabled={!parseFloat(value)}
-            onClick={() => { onLog(parseFloat(value)); setOpen(false); }}
-            className="btn-primary w-full h-14 text-base uppercase tracking-wider"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const w = parseFloat(value);
+              if (!w) return;
+              onLog(Math.round(w * 10) / 10);
+              setOpen(false);
+            }}
           >
-            Save
-          </button>
+            <input
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="done"
+              value={value}
+              onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'))}
+              placeholder="180"
+              aria-label="Bodyweight in pounds"
+              className="w-full bg-transparent text-center num text-7xl font-bold outline-none placeholder:text-zinc-700 py-2"
+            />
+            <div className="text-center text-sm text-zinc-500 mb-5">lb · today</div>
+            <button type="submit" disabled={!(parseFloat(value) > 0)} className="btn-primary w-full h-14 text-base uppercase tracking-wider">
+              Save
+            </button>
+          </form>
         </Sheet>
       )}
     </>
   );
 }
 
-export function HomeView({ user, active, history, workouts, upNext, bodyweight, onStart, onLogBodyweight, onOpenProgress, onOpenHistory }) {
+export function HomeView({ user, active, history, workouts, upNext, bodyweight, onStart, onLogBodyweight, onOpenProgress, onOpenHistory, google, readiness, readinessLoading, onRefreshReadiness, onConnectGoogle }) {
   const activeId = Object.keys(active).find((id) => workouts[id]);
   const heroId = activeId || upNext;
   const others = Object.keys(workouts).filter((id) => id !== heroId);
@@ -225,12 +236,18 @@ export function HomeView({ user, active, history, workouts, upNext, bodyweight, 
 
   return (
     <div className="max-w-lg mx-auto px-4 pb-36">
-      <div className="pt-[max(1.5rem,env(safe-area-inset-top))] mb-5 px-1 animate-fadeSlideUp">
+      <div className="pt-[max(1.25rem,env(safe-area-inset-top))] mb-4 px-1 animate-fadeSlideUp">
         <div className="label mb-1.5">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <h1 className="font-display text-[42px] leading-[0.95] font-bold uppercase tracking-tight">
-          {greeting()},<br /><span className="text-lime-400">{firstName}</span>
+        <h1 className="font-display text-[34px] leading-[0.95] font-bold uppercase tracking-tight">
+          {greeting()}, <span className="text-lime-400">{firstName}</span>
         </h1>
       </div>
+
+      {google?.configured && (
+        <div className="mb-3">
+          <ReadinessCard google={google} readiness={readiness} loading={readinessLoading} onRefresh={onRefreshReadiness} onConnect={onConnectGoogle} />
+        </div>
+      )}
 
       <Hero id={heroId} workout={workouts[heroId]} inProgress={active[heroId]} lastDate={lastOf(heroId)} onStart={onStart} />
 

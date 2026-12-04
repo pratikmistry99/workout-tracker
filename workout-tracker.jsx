@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { WORKOUTS, DEFAULT_REST, getEffectiveWorkouts, getMuscles } from './data/workouts';
 import { nextWorkoutId, bestsByExercise, estimate1RM, isWorking } from './lib/training';
 import { unlockAudio, vibrate } from './lib/sound';
-import { googleStatus, googleConnect, googleDisconnect, fetchWorkoutHealth, ERROR_TEXT } from './lib/googleHealth';
+import { googleStatus, googleConnect, googleDisconnect, fetchWorkoutHealth, fetchReadiness, cachedReadiness, ERROR_TEXT } from './lib/googleHealth';
 import { useAuth } from './hooks/useAuth';
 import { useWorkoutStorage } from './hooks/useWorkoutStorage';
 import { useWorkoutCustomizations } from './hooks/useWorkoutCustomizations';
@@ -47,6 +47,8 @@ export default function App() {
   const toastTimer = useRef(null);
   const [google, setGoogle] = useState({ checked: false, configured: false, connected: false });
   const [healthSync, setHealthSync] = useState({}); // finishedAt -> { status, error }
+  const [readiness, setReadiness] = useState(cachedReadiness);
+  const [readinessLoading, setReadinessLoading] = useState(false);
 
   const history = data.history || [];
   const bodyweight = data.bodyweight || [];
@@ -75,6 +77,26 @@ export default function App() {
     }
     googleStatus().then((r) => setGoogle({ checked: true, configured: !!r.configured, connected: !!r.connected, reason: r.reason }));
   }, [user, showToast]);
+
+  const loadReadiness = useCallback(async (force = false) => {
+    setReadinessLoading(true);
+    const r = await fetchReadiness({ force });
+    setReadinessLoading(false);
+    if (!r.ok && (r.error === 'reconnect' || r.error === 'not_connected')) {
+      setGoogle((g) => ({ ...g, connected: false, reason: r.error }));
+      return;
+    }
+    setReadiness(r.ok ? r : (prev) => prev || { error: r.error });
+  }, []);
+
+  // Load on open, and again whenever the app comes back to the foreground.
+  useEffect(() => {
+    if (!google.connected) return;
+    loadReadiness();
+    const onVisible = () => document.visibilityState === 'visible' && loadReadiness();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [google.connected, loadReadiness]);
 
   const syncHealth = useCallback(async (session, { retryIfEmpty = false } = {}) => {
     const key = session.finishedAt;
@@ -363,6 +385,11 @@ export default function App() {
         bodyweight={bodyweight}
         onStart={startWorkout}
         onLogBodyweight={logBodyweight}
+        google={google}
+        readiness={readiness}
+        readinessLoading={readinessLoading}
+        onRefreshReadiness={() => loadReadiness(true)}
+        onConnectGoogle={connectGoogle}
         onOpenProgress={() => { setProgressTab('muscles'); goTab('progress'); }}
         onOpenHistory={() => goTab('history')}
       />

@@ -12,6 +12,7 @@ export const API = 'https://health.googleapis.com/v4/users/me';
 export const SCOPES = [
   'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
   'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+  'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
 ];
 export const TOKEN_COOKIE = 'gh_rt';
 export const STATE_COOKIE = 'gh_state';

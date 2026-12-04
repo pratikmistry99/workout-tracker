@@ -46,7 +46,7 @@ export function PlateCalculator({ onClose, initialTarget = '' }) {
       <div className="bg-ink-800 border-t border-white/[0.08] rounded-t-[28px] w-full max-w-lg px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-sheetUp" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-display text-2xl font-bold uppercase tracking-wide">Plate Calculator</h2>
-          <button onClick={onClose} className="icon-btn h-10 w-10">
+          <button onClick={onClose} className="icon-btn h-10 w-10" aria-label="Close">
             <X className="w-5 h-5 text-zinc-400" />
           </button>
         </div>
@@ -91,6 +91,7 @@ export function PlateCalculator({ onClose, initialTarget = '' }) {
             inputMode="decimal"
             value={target}
             onChange={(e) => setTarget(e.target.value.replace(/[^\d.]/g, ''))}
+            onFocus={(e) => e.target.select()}
             placeholder="185"
             className="w-full bg-white/[0.05] border border-white/[0.08] focus:border-lime-400/50 rounded-xl px-4 py-3.5 text-center font-mono text-3xl tabular-nums text-zinc-100 placeholder:text-zinc-600 outline-none transition"
           />

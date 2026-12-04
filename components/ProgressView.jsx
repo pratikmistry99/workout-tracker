@@ -185,7 +185,7 @@ function BodyTab({ entries, onDelete }) {
           {[...entries].reverse().map((e) => (
             <div key={e.date} className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/[0.025]">
               <span className="text-sm text-zinc-400 flex-1">{new Date(e.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-              <span className="num text-xl font-bold">{e.weight}</span>
+              <span className="num text-xl font-bold">{Math.round(e.weight * 10) / 10}</span>
               <button onClick={() => onDelete(e.date)} aria-label="Delete entry" className="p-2 -mr-2 text-zinc-600 active:text-red-400"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}

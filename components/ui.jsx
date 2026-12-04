@@ -1,21 +1,49 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, X, Home, CalendarDays, TrendingUp, Menu } from 'lucide-react';
 
+// Height of the on-screen keyboard (iOS/Android), so sheets can sit above it.
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return inset;
+}
+
+// Rendered into <body> so no ancestor (animations, sticky headers, the tab bar)
+// can clip it or stack above it.
 export function Sheet({ title, onClose, children }) {
+  const keyboard = useKeyboardInset();
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
   }, [onClose]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-end justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fadeIn" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-lg bg-ink-800 border-t border-white/[0.08] rounded-t-[28px] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-sheetUp max-h-[92vh] overflow-y-auto"
+        style={{ marginBottom: keyboard, maxHeight: `calc(100% - ${keyboard}px - 2rem)` }}
+        className="relative w-full max-w-lg bg-ink-800 border-t border-white/[0.08] rounded-t-[28px] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-sheetUp overflow-y-auto transition-[margin] duration-150"
       >
         <div className="mx-auto w-10 h-1.5 rounded-full bg-white/15 mb-4" />
         <div className="flex items-center justify-between mb-5">
@@ -26,7 +54,8 @@ export function Sheet({ title, onClose, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

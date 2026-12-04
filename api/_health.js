@@ -89,3 +89,97 @@ export function summarize({ start, end, heartRate = [], exercises = [], energy =
     calories,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Readiness. The Google Health API has no readiness score, so this estimates
+// one the way readiness scores generally work: compare last night's HRV,
+// resting heart rate and sleep with the user's own recent baseline.
+
+const ymd = (d) => {
+  if (!d) return null;
+  if (typeof d === 'string') return d.slice(0, 10);
+  if (d.year) return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+  return null;
+};
+
+// Local calendar date a sleep ended on, using the recorded UTC offset.
+function sleepDate(sl) {
+  const civil = ymd(sl?.interval?.civilEndTime?.date || sl?.interval?.civilEndTime);
+  if (civil) return civil;
+  const end = ms(sl?.interval?.endTime);
+  if (!end) return null;
+  return new Date(end + seconds(sl.interval.endUtcOffset) * 1000).toISOString().slice(0, 10);
+}
+
+function stats(values) {
+  const n = values.length;
+  const mean = values.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1));
+  return { mean, sd };
+}
+
+// z-score of today against prior days, with a floor on spread so tiny
+// day-to-day noise doesn't swing the score. Needs a few days of history.
+function component(byDate, today, { minSd, invert = false }) {
+  const todayVal = byDate[today];
+  const prior = Object.entries(byDate).filter(([d]) => d < today).map(([, v]) => v);
+  if (todayVal == null || prior.length < 4) return { today: todayVal ?? null, baseline: prior.length ? stats(prior).mean : null, z: null, days: prior.length };
+  const { mean, sd } = stats(prior);
+  let z = (todayVal - mean) / Math.max(sd, minSd);
+  if (invert) z = -z;
+  return { today: todayVal, baseline: mean, z: Math.max(-3, Math.min(3, z)), days: prior.length };
+}
+
+export function computeReadiness({ today, hrv = [], rhr = [], sleep = [] }) {
+  const hrvBy = {};
+  for (const p of hrv) {
+    const d = ymd(p.dailyHeartRateVariability?.date);
+    const v = Number(p.dailyHeartRateVariability?.averageHeartRateVariabilityMilliseconds);
+    if (d && v > 0) hrvBy[d] = v;
+  }
+  const rhrBy = {};
+  for (const p of rhr) {
+    const d = ymd(p.dailyRestingHeartRate?.date);
+    const v = parseInt(p.dailyRestingHeartRate?.beatsPerMinute, 10);
+    if (d && v > 0) rhrBy[d] = v;
+  }
+  const sleepBy = {};
+  for (const p of sleep) {
+    const sl = p.sleep;
+    const d = sleepDate(sl);
+    const mins = Number(sl?.summary?.minutesAsleep ?? sl?.minutesAsleep);
+    if (!d || !(mins > 0)) continue;
+    const main = !!sl?.metadata?.mainSleep;
+    // Keep the night's main sleep; otherwise the longest. Naps never replace it.
+    const prev = sleepBy[d];
+    if (!prev || (main && !prev.main) || (main === prev.main && mins > prev.mins)) sleepBy[d] = { mins, main };
+  }
+  for (const d of Object.keys(sleepBy)) sleepBy[d] = sleepBy[d].mins;
+
+  const parts = {
+    hrv: component(hrvBy, today, { minSd: 3 }),
+    rhr: component(rhrBy, today, { minSd: 1.5, invert: true }),
+    sleep: component(sleepBy, today, { minSd: 30 }),
+  };
+  // Short sleep counts against you even if it's "normal" for you.
+  if (parts.sleep.today != null) {
+    const abs = (parts.sleep.today - 450) / 60; // vs 7.5h, per hour
+    parts.sleep.z = parts.sleep.z == null ? Math.max(-3, Math.min(1.5, abs)) : (parts.sleep.z + Math.max(-3, Math.min(1.5, abs))) / 2;
+  }
+
+  const weights = { hrv: 0.45, rhr: 0.3, sleep: 0.25 };
+  let wsum = 0;
+  let zsum = 0;
+  for (const [k, w] of Object.entries(weights)) {
+    if (parts[k].z != null) { wsum += w; zsum += w * parts[k].z; }
+  }
+  if (!wsum) {
+    const days = Math.max(parts.hrv.days, parts.rhr.days, parts.sleep.days);
+    return { date: today, score: null, level: null, reason: days < 4 ? 'building_baseline' : 'no_data_today', parts };
+  }
+  const z = zsum / wsum;
+  // A typical day lands around 70; each standard deviation moves ~15 points.
+  const score = Math.round(Math.max(1, Math.min(99, 70 + 15 * z)));
+  const level = score >= 70 ? 'high' : score >= 45 ? 'moderate' : 'low';
+  return { date: today, score, level, confidence: Math.round((wsum / 1) * 100), parts };
+}

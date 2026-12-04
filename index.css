@@ -45,7 +45,7 @@
 @keyframes splashFadeIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
 @keyframes splashLetters { from { opacity: 0; transform: translateY(8px); letter-spacing: 0.4em; } to { opacity: 1; transform: translateY(0); letter-spacing: 0.22em; } }
 @keyframes splashFadeOut { from { opacity: 1; } to { opacity: 0; } }
-.splash-icon  { animation: splashFadeIn 0.45s cubic-bezier(0.16,1,0.3,1) both; }
+.splash-icon  { animation: splashFadeIn 0.45s cubic-bezier(0.16,1,0.3,1) backwards; }
 .splash-title { animation: splashLetters 0.45s cubic-bezier(0.16,1,0.3,1) 0.1s both; }
 .splash-out   { animation: splashFadeOut 0.25s ease-in 0.65s both; }
 
@@ -59,13 +59,13 @@
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -16px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes shine { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 
-.animate-fadeSlideUp { animation: fadeSlideUp 0.4s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-fadeIn      { animation: fadeIn 0.25s ease-out both; }
-.animate-scaleIn     { animation: scaleIn 0.25s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-viewEnter   { animation: viewEnter 0.3s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-sheetUp     { animation: sheetUp 0.32s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-pop         { animation: pop 0.35s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-toastIn     { animation: toastIn 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-fadeSlideUp { animation: fadeSlideUp 0.4s cubic-bezier(0.16,1,0.3,1) backwards; }
+.animate-fadeIn      { animation: fadeIn 0.25s ease-out backwards; }
+.animate-scaleIn     { animation: scaleIn 0.25s cubic-bezier(0.16,1,0.3,1) backwards; }
+.animate-viewEnter   { animation: viewEnter 0.3s cubic-bezier(0.16,1,0.3,1) backwards; }
+.animate-sheetUp     { animation: sheetUp 0.32s cubic-bezier(0.16,1,0.3,1) backwards; }
+.animate-pop         { animation: pop 0.35s cubic-bezier(0.16,1,0.3,1) backwards; }
+.animate-toastIn     { animation: toastIn 0.35s cubic-bezier(0.16,1,0.3,1) backwards; }
 .text-shine {
   background: linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24);
   background-size: 200% 100%;
