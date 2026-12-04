@@ -1,24 +1,15 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './components/**/*.{js,jsx}', './hooks/**/*.{js,jsx}', './data/**/*.{js,jsx}', './*.{js,jsx}'],
+  content: ['./index.html', './components/**/*.{js,jsx}', './hooks/**/*.{js,jsx}', './data/**/*.{js,jsx}', './lib/**/*.{js,jsx}', './*.{js,jsx}'],
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Instrument Serif"', 'Georgia', 'serif'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Condensed"', 'Inter', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
-      keyframes: {
-        fadeSlideUp: {
-          from: { opacity: '0', transform: 'translateY(14px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
-        },
-        pulse: {
-          '0%, 100%': { opacity: '1' },
-          '50%': { opacity: '0.5' },
-        },
-      },
-      animation: {
-        fadeSlideUp: 'fadeSlideUp 0.45s cubic-bezier(0.16,1,0.3,1) both',
+      colors: {
+        ink: { DEFAULT: '#060607', 900: '#0c0c0e', 800: '#141417', 700: '#1c1c20' },
       },
     },
   },

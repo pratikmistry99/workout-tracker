@@ -1,239 +1,350 @@
-import React, { useState, useRef, useCallback, useMemo } from 'react';
-import { WORKOUTS, DEFAULT_REST, getEffectiveWorkouts } from './data/workouts';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { WORKOUTS, DEFAULT_REST, getEffectiveWorkouts, getMuscles } from './data/workouts';
+import { nextWorkoutId, bestsByExercise, estimate1RM, isWorking } from './lib/training';
+import { unlockAudio, vibrate } from './lib/sound';
 import { useAuth } from './hooks/useAuth';
 import { useWorkoutStorage } from './hooks/useWorkoutStorage';
 import { useWorkoutCustomizations } from './hooks/useWorkoutCustomizations';
+import { useRestTimer } from './hooks/useRestTimer';
+import { useSettings } from './hooks/useSettings';
+import { useWakeLock } from './hooks/useWakeLock';
 import { SplashScreen } from './components/SplashScreen';
 import { LoginView } from './components/LoginView';
 import { HomeView } from './components/HomeView';
 import { HistoryView } from './components/HistoryView';
 import { WorkoutView } from './components/WorkoutView';
-import { PRsView } from './components/PRsView';
+import { SummaryView } from './components/SummaryView';
+import { ProgressView } from './components/ProgressView';
+import { ExerciseProgress } from './components/ExerciseProgress';
+import { MoreView } from './components/MoreView';
 import { EditExercises } from './components/EditExercises';
 import { RestBar } from './components/RestBar';
 import { PlateCalculator } from './components/PlateCalculator';
+import { TabBar, Toast } from './components/ui';
 
-function vibrate(ms) {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
-}
+const emptySet = (type) => ({ weight: '', reps: '', done: false, ...(type ? { type } : {}) });
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const { user, login, signup, logout } = useAuth();
+  const [settings, updateSettings] = useSettings();
 
   const userId = user?.userId || null;
   const { data, persist } = useWorkoutStorage(userId);
-  const { customs, saveCustoms, resetCustoms } = useWorkoutCustomizations(userId);
+  const { customs, saveCustoms, resetCustoms, replaceAllCustoms } = useWorkoutCustomizations(userId);
   const workouts = useMemo(() => getEffectiveWorkouts(customs), [customs]);
+  const rest = useRestTimer({ sound: settings.sound, haptics: settings.vibrate });
 
+  const [tab, setTab] = useState('home');
+  const [progressTab, setProgressTab] = useState('muscles');
+  const [exerciseId, setExerciseId] = useState(null);
   const [currentWorkoutId, setCurrentWorkoutId] = useState(null);
-  const [view, setView] = useState('home');
+  const [summaryId, setSummaryId] = useState(null);
   const [editingWorkoutId, setEditingWorkoutId] = useState(null);
-  const [showPlateCalc, setShowPlateCalc] = useState(false);
-  const [restSeconds, setRestSeconds] = useState(0);
-  const [restInitial, setRestInitial] = useState(DEFAULT_REST);
-  const restRef = useRef(null);
+  const [plates, setPlates] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+
+  const history = data.history || [];
+  const bodyweight = data.bodyweight || [];
+  const exerciseNotes = data.exerciseNotes || {};
+  const upNext = useMemo(() => nextWorkoutId(history, Object.keys(workouts)), [history, workouts]);
+  const bests = useMemo(() => bestsByExercise(history), [history]);
+
+  const inWorkout = !!(currentWorkoutId && data.active?.[currentWorkoutId]);
+  useWakeLock(settings.wakeLock && inWorkout);
+
+  const showToast = useCallback((t) => {
+    clearTimeout(toastTimer.current);
+    setToast({ ...t, id: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), t.ms || 2800);
+  }, []);
+
+  // ---- in-progress workout edits ----
+  const updateActive = (workoutId, fn) => {
+    const active = data.active?.[workoutId];
+    if (!active) return;
+    persist({ ...data, active: { ...data.active, [workoutId]: fn(active) } });
+  };
+
+  const exerciseSets = (workoutId, active, exId) => {
+    const ex = workouts[workoutId].exercises.find((e) => e.id === exId);
+    return active.sets[exId] || Array.from({ length: ex?.sets || 0 }, () => emptySet());
+  };
+
+  const writeSets = (workoutId, exId, fn) =>
+    updateActive(workoutId, (active) => ({
+      ...active,
+      sets: { ...active.sets, [exId]: fn(exerciseSets(workoutId, active, exId)) },
+    }));
 
   const startWorkout = (workoutId) => {
+    unlockAudio();
     if (!data.active?.[workoutId]) {
       const sets = {};
       workouts[workoutId].exercises.forEach((ex) => {
-        sets[ex.id] = Array.from({ length: ex.sets }, () => ({ weight: '', reps: '', done: false }));
+        sets[ex.id] = Array.from({ length: ex.sets }, () => emptySet());
       });
-      persist({
-        ...data,
-        active: {
-          ...(data.active || {}),
-          [workoutId]: { startedAt: Date.now(), sets, notes: '' },
-        },
-      });
+      persist({ ...data, active: { ...(data.active || {}), [workoutId]: { startedAt: Date.now(), sets, notes: '' } } });
     }
     setCurrentWorkoutId(workoutId);
+    window.scrollTo(0, 0);
   };
 
-  const updateSet = (workoutId, exerciseId, setIdx, patch) => {
-    const active = data.active[workoutId];
-    if (!active) return;
-    const arr = (active.sets[exerciseId] || []).map((s, i) => (i === setIdx ? { ...s, ...patch } : s));
-    persist({
-      ...data,
-      active: {
-        ...data.active,
-        [workoutId]: { ...active, sets: { ...active.sets, [exerciseId]: arr } },
-      },
-    });
+  const logSet = (ex, idx, vals) => {
+    const wid = currentWorkoutId;
+    const active = data.active[wid];
+    const sets = exerciseSets(wid, active, ex.id);
+    const set = { ...sets[idx], ...vals, done: true };
+
+    unlockAudio();
+    if (settings.vibrate) vibrate(30);
+    writeSets(wid, ex.id, (arr) => arr.map((s, i) => (i === idx ? set : s)));
+
+    // Live PR check against history and earlier sets this session.
+    const prior = bests[ex.id];
+    if (prior && isWorking(set)) {
+      const session = sets.filter((s, i) => i !== idx && isWorking(s));
+      const bestW = Math.max(prior.weight, ...session.map((s) => parseFloat(s.weight) || 0));
+      const bestE = Math.max(prior.e1rm, ...session.map((s) => estimate1RM(s.weight, s.reps)));
+      const w = parseFloat(set.weight) || 0;
+      const e = estimate1RM(set.weight, set.reps);
+      if (w > bestW) showToast({ kind: 'pr', icon: '🏆', title: `Weight PR · ${w} lb`, body: ex.name, ms: 3500 });
+      else if (e > bestE) showToast({ kind: 'pr', icon: '🔥', title: `Est. 1RM PR · ${e} lb`, body: `${ex.name} · ${set.weight}×${set.reps}`, ms: 3500 });
+    }
+
+    if (settings.autoRest && set.type !== 'drop') {
+      const secs = set.type === 'warmup' ? 60 : ex.restTime || DEFAULT_REST;
+      rest.start(secs);
+    }
   };
 
-  const finishWorkout = (workoutId, notes) => {
+  const finishWorkout = (workoutId) => {
     const active = data.active[workoutId];
     if (!active) return;
+    const exs = workouts[workoutId].exercises;
+    const finishedAt = Date.now();
 
+    // Snapshot names and muscles so history stays correct after edits.
     const session = {
       workoutId,
       startedAt: active.startedAt,
-      finishedAt: Date.now(),
+      finishedAt,
       sets: active.sets,
-      notes: notes || '',
+      notes: active.notes || '',
+      exerciseNames: Object.fromEntries(exs.map((e) => [e.id, e.name])),
+      exerciseMuscles: Object.fromEntries(exs.map((e) => [e.id, getMuscles(e)])),
     };
 
-    const newLast = { ...data.lastSession };
+    // "Last time" uses straight working sets only, so set N lines up with set N.
+    const lastSession = { ...data.lastSession };
     Object.entries(active.sets).forEach(([exId, arr]) => {
-      const done = arr.filter((s) => s.done && s.weight);
-      if (done.length) newLast[exId] = done.map((s) => ({ weight: s.weight, reps: s.reps }));
-    });
-
-    const newPrs = { ...(data.prs || {}) };
-    Object.entries(active.sets).forEach(([exId, arr]) => {
-      arr.filter((s) => s.done && s.weight).forEach((s) => {
-        const w = parseFloat(s.weight);
-        if (!isNaN(w) && (newPrs[exId] === undefined || w > newPrs[exId])) {
-          newPrs[exId] = w;
-        }
-      });
+      const done = arr.filter((s) => s.done && !s.type && s.reps);
+      if (done.length) lastSession[exId] = done.map((s) => ({ weight: s.weight, reps: s.reps }));
     });
 
     const newActive = { ...data.active };
     delete newActive[workoutId];
+    persist({ ...data, history: [session, ...history].slice(0, 1000), lastSession, active: newActive });
 
-    persist({
-      history: [session, ...data.history].slice(0, 200),
-      lastSession: newLast,
-      active: newActive,
-      prs: newPrs,
-    });
-
-    stopRest();
+    rest.stop();
     setCurrentWorkoutId(null);
+    setSummaryId(finishedAt);
+    window.scrollTo(0, 0);
   };
 
   const cancelWorkout = (workoutId) => {
     const newActive = { ...data.active };
     delete newActive[workoutId];
     persist({ ...data, active: newActive });
-    stopRest();
+    rest.stop();
     setCurrentWorkoutId(null);
   };
 
-  const startRest = useCallback((sec = DEFAULT_REST) => {
-    if (restRef.current) return;
-    setRestInitial(sec);
-    setRestSeconds(sec);
-    restRef.current = setInterval(() => {
-      setRestSeconds((s) => {
-        if (s <= 1) {
-          clearInterval(restRef.current);
-          restRef.current = null;
-          vibrate([100, 60, 100]);
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-  }, []);
+  const deleteSession = (finishedAt) => persist({ ...data, history: history.filter((h) => h.finishedAt !== finishedAt) });
 
-  const stopRest = useCallback(() => {
-    if (restRef.current) {
-      clearInterval(restRef.current);
-      restRef.current = null;
+  const logBodyweight = (weight) => {
+    const today = new Date().toDateString();
+    const rest = bodyweight.filter((e) => new Date(e.date).toDateString() !== today);
+    persist({ ...data, bodyweight: [...rest, { date: Date.now(), weight }].sort((a, b) => a.date - b.date) });
+    showToast({ icon: '⚖️', title: `Logged ${weight} lb` });
+  };
+
+  const setSetupNote = (exId, text) => persist({ ...data, exerciseNotes: { ...exerciseNotes, [exId]: text } });
+
+  // ---- backup ----
+  const exportBackup = () => {
+    const backup = { app: 'workout-tracker', version: 2, exportedAt: new Date().toISOString(), data, customs, settings };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workout-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importBackup = async (file) => {
+    try {
+      const backup = JSON.parse(await file.text());
+      if (backup?.app !== 'workout-tracker' || !Array.isArray(backup.data?.history)) {
+        alert('That file is not a workout tracker backup.');
+        return;
+      }
+      if (!confirm(`Replace all your data with this backup (${backup.data.history.length} sessions)? This can't be undone.`)) return;
+      persist({ history: [], lastSession: {}, active: {}, prs: {}, bodyweight: [], exerciseNotes: {}, ...backup.data });
+      replaceAllCustoms(backup.customs || {});
+      if (backup.settings) updateSettings(backup.settings);
+      showToast({ icon: '✅', title: 'Backup restored' });
+    } catch {
+      alert('Could not read that file.');
     }
-    setRestSeconds(0);
-  }, []);
-
-  const adjustRest = (delta) => {
-    const next = Math.max(0, restSeconds + delta);
-    setRestSeconds(next);
-    if (next > restInitial) setRestInitial(next);
   };
 
-  const handleSaveExercises = (workoutId, exercises) => {
-    saveCustoms(workoutId, exercises);
-    setEditingWorkoutId(null);
-  };
+  if (showSplash) return <SplashScreen onComplete={() => setShowSplash(false)} />;
+  if (!user) return <LoginView onLogin={login} onSignup={signup} />;
 
-  const handleResetExercises = (workoutId) => {
-    resetCustoms(workoutId);
-    setEditingWorkoutId(null);
-  };
-
-  // Splash screen
-  if (showSplash) {
-    return <SplashScreen onComplete={() => setShowSplash(false)} />;
+  // Label for the rest bar: the next set waiting in the current workout.
+  let nextUp = null;
+  if (inWorkout) {
+    const active = data.active[currentWorkoutId];
+    for (const ex of workouts[currentWorkoutId].exercises) {
+      const sets = exerciseSets(currentWorkoutId, active, ex.id);
+      const i = sets.findIndex((s) => !s.done);
+      if (i !== -1) {
+        const n = sets.slice(0, i + 1).filter((s) => s.type !== 'warmup').length;
+        nextUp = `${ex.name} · ${sets[i].type === 'warmup' ? 'warm-up' : `set ${n}`}`;
+        break;
+      }
+    }
   }
 
-  // Auth gate
-  if (!user) {
-    return <LoginView onLogin={login} onSignup={signup} />;
-  }
+  const goTab = (t) => {
+    setTab(t);
+    setExerciseId(null);
+    window.scrollTo(0, 0);
+  };
 
-  // Main app
+  const summarySession = summaryId && history.find((h) => h.finishedAt === summaryId);
   let content;
-  if (currentWorkoutId && data.active[currentWorkoutId]) {
+  let viewKey;
+  let showTabs = true;
+
+  if (inWorkout) {
+    const wid = currentWorkoutId;
+    showTabs = false;
+    viewKey = `w-${wid}`;
     content = (
       <WorkoutView
-        workoutId={currentWorkoutId}
-        workout={workouts[currentWorkoutId]}
-        active={data.active[currentWorkoutId]}
-        lastSession={data.lastSession}
-        prs={data.prs || {}}
+        workoutId={wid}
+        workout={workouts[wid]}
+        active={data.active[wid]}
+        lastSession={data.lastSession || {}}
+        bests={bests}
+        exerciseNotes={exerciseNotes}
+        settings={settings}
         onBack={() => setCurrentWorkoutId(null)}
-        onUpdateSet={(exId, idx, patch) => updateSet(currentWorkoutId, exId, idx, patch)}
-        onFinish={(notes) => finishWorkout(currentWorkoutId, notes)}
-        onCancel={() => cancelWorkout(currentWorkoutId)}
-        onCompleteSet={(restTime) => {
-          vibrate(40);
-          startRest(restTime || DEFAULT_REST);
-        }}
-        onEditExercises={() => setEditingWorkoutId(currentWorkoutId)}
+        onLogSet={logSet}
+        onUpdateSet={(exId, idx, patch) => writeSets(wid, exId, (arr) => arr.map((s, i) => (i === idx ? { ...s, ...patch } : s)))}
+        onAddSet={(exId, type) => writeSets(wid, exId, (arr) => [...arr, emptySet(type)])}
+        onRemoveSet={(exId) => writeSets(wid, exId, (arr) => (arr.length > 1 ? arr.slice(0, -1) : arr))}
+        onAddWarmups={(exId, warmups) => writeSets(wid, exId, (arr) => [...warmups, ...arr])}
+        onSetupNote={setSetupNote}
+        onNotesChange={(notes) => updateActive(wid, (a) => ({ ...a, notes }))}
+        onFinish={() => finishWorkout(wid)}
+        onCancel={() => cancelWorkout(wid)}
+        onEditExercises={() => setEditingWorkoutId(wid)}
+        onPlates={(target) => setPlates({ target })}
       />
     );
-  } else if (view === 'history') {
-    content = <HistoryView history={data.history || []} workouts={workouts} onBack={() => setView('home')} />;
-  } else if (view === 'prs') {
-    content = <PRsView history={data.history || []} workouts={workouts} onBack={() => setView('home')} />;
+  } else if (summarySession) {
+    showTabs = false;
+    viewKey = 'summary';
+    content = <SummaryView session={summarySession} history={history} workouts={workouts} onDone={() => { setSummaryId(null); goTab('home'); }} />;
+  } else if (tab === 'history') {
+    viewKey = 'history';
+    content = <HistoryView history={history} workouts={workouts} onDelete={deleteSession} />;
+  } else if (tab === 'progress' && exerciseId) {
+    viewKey = `ex-${exerciseId}`;
+    content = <ExerciseProgress exerciseId={exerciseId} history={history} workouts={workouts} onBack={() => setExerciseId(null)} />;
+  } else if (tab === 'progress') {
+    viewKey = 'progress';
+    content = (
+      <ProgressView
+        history={history}
+        workouts={workouts}
+        bodyweight={bodyweight}
+        tab={progressTab}
+        onTab={setProgressTab}
+        onOpenExercise={(id) => { setExerciseId(id); window.scrollTo(0, 0); }}
+        onDeleteBodyweight={(date) => persist({ ...data, bodyweight: bodyweight.filter((e) => e.date !== date) })}
+      />
+    );
+  } else if (tab === 'more') {
+    viewKey = 'more';
+    content = (
+      <MoreView
+        user={user}
+        workouts={workouts}
+        settings={settings}
+        onSettings={updateSettings}
+        onEditProgram={setEditingWorkoutId}
+        onPlates={(target) => setPlates({ target })}
+        onExport={exportBackup}
+        onImport={importBackup}
+        onLogout={logout}
+      />
+    );
   } else {
+    viewKey = 'home';
     content = (
       <HomeView
-        active={data.active || {}}
-        history={data.history || []}
-        workouts={workouts}
-        onSelect={startWorkout}
-        onViewHistory={() => setView('history')}
-        onViewPRs={() => setView('prs')}
-        onPlateCalc={() => setShowPlateCalc(true)}
         user={user}
-        onLogout={logout}
+        active={data.active || {}}
+        history={history}
+        workouts={workouts}
+        upNext={upNext}
+        bodyweight={bodyweight}
+        onStart={startWorkout}
+        onLogBodyweight={logBodyweight}
+        onOpenProgress={() => { setProgressTab('muscles'); goTab('progress'); }}
+        onOpenHistory={() => goTab('history')}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans">
-      <div key={currentWorkoutId || view} className="animate-viewEnter">
-        {content}
-      </div>
+    <div className="min-h-screen bg-glow text-zinc-100 font-sans">
+      <div key={viewKey} className="animate-viewEnter">{content}</div>
 
-      {restSeconds > 0 && (
+      {showTabs && <TabBar tab={tab} onChange={goTab} />}
+
+      {rest.active && !summarySession && (
         <RestBar
-          seconds={restSeconds}
-          initial={restInitial}
-          onDismiss={stopRest}
-          onAdd={() => adjustRest(30)}
-          onSub={() => adjustRest(-15)}
+          seconds={rest.seconds}
+          initial={rest.initial}
+          aboveTabs={showTabs}
+          nextUp={nextUp}
+          onDismiss={rest.stop}
+          onAdd={() => rest.adjust(30)}
+          onSub={() => rest.adjust(-15)}
         />
       )}
 
-      {showPlateCalc && <PlateCalculator onClose={() => setShowPlateCalc(false)} />}
+      {plates && <PlateCalculator initialTarget={plates.target} onClose={() => setPlates(null)} />}
 
       {editingWorkoutId && (
         <EditExercises
           workoutName={workouts[editingWorkoutId].name}
           exercises={workouts[editingWorkoutId].exercises}
           defaultExercises={WORKOUTS[editingWorkoutId].exercises}
-          onSave={(exercises) => handleSaveExercises(editingWorkoutId, exercises)}
-          onReset={() => handleResetExercises(editingWorkoutId)}
+          onSave={(exercises) => { saveCustoms(editingWorkoutId, exercises); setEditingWorkoutId(null); }}
+          onReset={() => { resetCustoms(editingWorkoutId); setEditingWorkoutId(null); }}
           onClose={() => setEditingWorkoutId(null)}
         />
       )}
+
+      <Toast toast={toast} />
     </div>
   );
 }

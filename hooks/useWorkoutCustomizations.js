@@ -36,5 +36,12 @@ export function useWorkoutCustomizations(userId) {
     });
   }, [userId]);
 
-  return { customs, saveCustoms, resetCustoms };
+  const replaceAllCustoms = useCallback((next) => {
+    if (!userId) return;
+    const value = next || {};
+    setCustoms(value);
+    localStorage.setItem(`workout-customizations-v1-${userId}`, JSON.stringify(value));
+  }, [userId]);
+
+  return { customs, saveCustoms, resetCustoms, replaceAllCustoms };
 }

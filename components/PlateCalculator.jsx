@@ -32,26 +32,26 @@ function calcPlates(target, barWeight, plates) {
   return result;
 }
 
-export function PlateCalculator({ onClose }) {
+export function PlateCalculator({ onClose, initialTarget = '' }) {
   const [unit, setUnit] = useState('lb');
   const [barWeight, setBarWeight] = useState(45);
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(String(initialTarget || ''));
 
   const targetNum = parseFloat(target);
   const plateList = target ? calcPlates(target, barWeight, PLATES[unit]) : [];
   const perSide = targetNum > barWeight ? ((targetNum - barWeight) / 2).toFixed(1) : null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-30 flex items-end justify-center px-4 pb-6" onClick={onClose}>
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[55] flex items-end justify-center animate-fadeIn" onClick={onClose}>
+      <div className="bg-ink-800 border-t border-white/[0.08] rounded-t-[28px] w-full max-w-lg px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-sheetUp" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
-          <h2 className="font-display text-xl">Plate Calculator</h2>
-          <button onClick={onClose} className="h-10 w-10 flex items-center justify-center rounded-xl bg-zinc-800 active:bg-zinc-700 transition">
+          <h2 className="font-display text-2xl font-bold uppercase tracking-wide">Plate Calculator</h2>
+          <button onClick={onClose} className="icon-btn h-10 w-10">
             <X className="w-5 h-5 text-zinc-400" />
           </button>
         </div>
 
-        <div className="flex bg-zinc-800/50 rounded-xl p-1 mb-4">
+        <div className="flex bg-white/[0.05] rounded-xl p-1 mb-4">
           {['lb', 'kg'].map((u) => (
             <button
               key={u}
@@ -74,7 +74,7 @@ export function PlateCalculator({ onClose }) {
                 onClick={() => setBarWeight(opt.value)}
                 className={`flex-1 py-3 rounded-xl text-sm font-medium border transition ${
                   barWeight === opt.value
-                    ? 'bg-zinc-800 border-blue-500/40 text-zinc-100'
+                    ? 'bg-zinc-800 border-lime-400/50 text-zinc-100'
                     : 'bg-transparent border-zinc-800 text-zinc-500 active:border-zinc-600'
                 }`}
               >
@@ -92,7 +92,7 @@ export function PlateCalculator({ onClose }) {
             value={target}
             onChange={(e) => setTarget(e.target.value.replace(/[^\d.]/g, ''))}
             placeholder="185"
-            className="w-full bg-zinc-800/50 border border-zinc-700/50 focus:border-blue-500/50 rounded-xl px-4 py-3.5 text-center font-mono text-xl tabular-nums text-zinc-100 placeholder:text-zinc-600 outline-none transition"
+            className="w-full bg-white/[0.05] border border-white/[0.08] focus:border-lime-400/50 rounded-xl px-4 py-3.5 text-center font-mono text-3xl tabular-nums text-zinc-100 placeholder:text-zinc-600 outline-none transition"
           />
         </div>
 
@@ -114,7 +114,7 @@ export function PlateCalculator({ onClose }) {
                     <span className="font-mono text-base tabular-nums text-zinc-100 w-14 text-right font-medium">{weight}</span>
                     <div className="flex gap-1.5 flex-1">
                       {Array.from({ length: count }).map((_, i) => (
-                        <div key={i} className="bg-blue-400/60 h-6 w-3 rounded-sm" />
+                        <div key={i} className="bg-lime-400 h-6 w-3 rounded-sm" />
                       ))}
                     </div>
                     <span className="font-mono text-sm tabular-nums text-zinc-400 font-medium">×{count}</span>

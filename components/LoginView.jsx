@@ -46,14 +46,14 @@ export function LoginView({ onLogin, onSignup }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center px-6">
+    <div className="min-h-screen bg-glow flex items-center justify-center px-6">
       <div className="w-full max-w-sm animate-viewEnter">
         {/* Logo */}
         <div className="flex flex-col items-center mb-10 animate-fadeSlideUp">
-          <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-5">
-            <Dumbbell className="w-8 h-8 text-blue-400" />
+          <div className="w-16 h-16 rounded-2xl bg-lime-400 border border-lime-300 flex items-center justify-center mb-5">
+            <Dumbbell className="w-8 h-8 text-black" strokeWidth={2.4} />
           </div>
-          <h1 className="font-display text-3xl text-zinc-100 tracking-tight">
+          <h1 className="font-display text-5xl font-bold uppercase text-zinc-50 tracking-tight">
             {isSignUp ? 'Create Account' : 'Welcome Back'}
           </h1>
           <p className="text-sm text-zinc-500 mt-2">
@@ -74,7 +74,7 @@ export function LoginView({ onLogin, onSignup }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
                 autoComplete="name"
-                className="w-full bg-zinc-900 border border-zinc-700/50 rounded-xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-blue-500/50 transition"
+                className="w-full bg-white/[0.05] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-lime-400/60 transition"
               />
             </div>
           )}
@@ -89,7 +89,7 @@ export function LoginView({ onLogin, onSignup }) {
               onChange={(e) => setUsername(e.target.value)}
               placeholder="username"
               autoComplete="username"
-              className="w-full bg-zinc-900 border border-zinc-700/50 rounded-xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-blue-500/50 transition"
+              className="w-full bg-white/[0.05] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-lime-400/60 transition"
             />
           </div>
 
@@ -104,7 +104,7 @@ export function LoginView({ onLogin, onSignup }) {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                className="w-full bg-zinc-900 border border-zinc-700/50 rounded-xl px-4 py-3.5 pr-12 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-blue-500/50 transition"
+                className="w-full bg-white/[0.05] border border-white/[0.08] rounded-2xl px-4 py-3.5 pr-12 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-lime-400/60 transition"
               />
               <button
                 type="button"
@@ -127,7 +127,7 @@ export function LoginView({ onLogin, onSignup }) {
                 onChange={(e) => setConfirm(e.target.value)}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                className="w-full bg-zinc-900 border border-zinc-700/50 rounded-xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-blue-500/50 transition"
+                className="w-full bg-white/[0.05] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-lime-400/60 transition"
               />
             </div>
           )}
@@ -138,11 +138,11 @@ export function LoginView({ onLogin, onSignup }) {
               type="button"
               onClick={() => setRememberMe(!rememberMe)}
               className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition ${
-                rememberMe ? 'bg-blue-500 border-blue-500' : 'border-zinc-600 bg-transparent'
+                rememberMe ? 'bg-lime-400 border-lime-400' : 'border-zinc-600 bg-transparent'
               }`}
             >
               {rememberMe && (
-                <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <svg className="w-3.5 h-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               )}
@@ -162,7 +162,7 @@ export function LoginView({ onLogin, onSignup }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-500 text-white font-semibold text-base py-4 rounded-2xl active:bg-blue-600 transition active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-blue-500/20"
+              className="btn-primary w-full h-16 text-base uppercase tracking-wider font-bold"
             >
               {loading ? (
                 <span className="inline-flex items-center gap-2">
@@ -183,7 +183,7 @@ export function LoginView({ onLogin, onSignup }) {
         <div className="mt-8 text-center animate-fadeSlideUp" style={{ animationDelay: isSignUp ? '350ms' : '250ms' }}>
           <button onClick={toggle} className="text-sm text-zinc-500 active:text-zinc-300 transition py-2 px-4">
             {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
-            <span className="text-blue-400 font-medium">{isSignUp ? 'Sign in' : 'Sign up'}</span>
+            <span className="text-lime-400 font-semibold">{isSignUp ? 'Sign in' : 'Sign up'}</span>
           </button>
         </div>
       </div>

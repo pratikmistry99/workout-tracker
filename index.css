@@ -3,58 +3,76 @@
 @tailwind utilities;
 
 @layer base {
+  html { -webkit-tap-highlight-color: transparent; }
   body {
-    background-color: #09090b;
+    background-color: #060607;
+    color: #f4f4f5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
   }
+  input, textarea, button { font: inherit; }
+  /* Kill iOS zoom-on-focus and number spinners */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 }
 
-/* Splash screen */
-@keyframes splashFadeIn {
-  from { opacity: 0; transform: scale(0.8); }
-  to   { opacity: 1; transform: scale(1); }
-}
-@keyframes splashLetters {
-  from { opacity: 0; transform: translateY(10px); letter-spacing: 0.3em; }
-  to   { opacity: 1; transform: translateY(0); letter-spacing: 0.18em; }
-}
-@keyframes splashTagline {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 0.5; transform: translateY(0); }
-}
-@keyframes splashFadeOut {
-  from { opacity: 1; }
-  to   { opacity: 0; }
-}
-.splash-icon  { animation: splashFadeIn 0.6s cubic-bezier(0.16,1,0.3,1) both; }
-.splash-title { animation: splashLetters 0.6s cubic-bezier(0.16,1,0.3,1) 0.2s both; }
-.splash-tag   { animation: splashTagline 0.5s ease-out 0.55s both; }
-.splash-out   { animation: splashFadeOut 0.35s ease-in 1.45s both; }
-
-/* Page transitions */
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.92) translateY(4px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
-@keyframes viewEnter {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes shimmer {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(100%); }
+@layer components {
+  .card { @apply bg-white/[0.035] border border-white/[0.07] rounded-3xl; }
+  .card-solid { @apply bg-[#141417] border border-white/[0.07] rounded-3xl; }
+  .label { @apply text-[11px] uppercase tracking-[0.14em] text-zinc-500 font-semibold; }
+  .btn { @apply inline-flex items-center justify-center gap-2 font-semibold transition active:scale-[0.97] select-none disabled:opacity-40 disabled:active:scale-100; }
+  .btn-primary { @apply btn bg-lime-400 text-black rounded-2xl active:bg-lime-300 shadow-[0_8px_30px_-8px_rgba(163,230,53,0.55)]; }
+  .btn-ghost { @apply btn bg-white/[0.06] text-zinc-200 rounded-2xl active:bg-white/[0.12]; }
+  .icon-btn { @apply btn h-11 w-11 rounded-2xl bg-white/[0.06] text-zinc-300 active:bg-white/[0.12]; }
+  .chip { @apply btn h-9 px-3.5 rounded-xl text-xs font-semibold bg-white/[0.06] text-zinc-400 active:bg-white/[0.12]; }
+  .chip-on { @apply bg-lime-400 text-black active:bg-lime-300; }
+  .field { @apply w-full bg-white/[0.05] border border-white/[0.08] rounded-2xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-lime-400/60 transition; }
+  .num { @apply font-display tabular-nums tracking-tight; }
 }
 
-.animate-fadeSlideUp { animation: fadeSlideUp 0.45s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-fadeIn      { animation: fadeIn 0.3s ease-out both; }
+.bg-glow {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(163, 230, 53, 0.07), transparent 60%),
+    #060607;
+}
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Splash */
+@keyframes splashFadeIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes splashLetters { from { opacity: 0; transform: translateY(8px); letter-spacing: 0.4em; } to { opacity: 1; transform: translateY(0); letter-spacing: 0.22em; } }
+@keyframes splashFadeOut { from { opacity: 1; } to { opacity: 0; } }
+.splash-icon  { animation: splashFadeIn 0.45s cubic-bezier(0.16,1,0.3,1) both; }
+.splash-title { animation: splashLetters 0.45s cubic-bezier(0.16,1,0.3,1) 0.1s both; }
+.splash-out   { animation: splashFadeOut 0.25s ease-in 0.65s both; }
+
+/* Motion */
+@keyframes fadeSlideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+@keyframes viewEnter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -16px) scale(0.95); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes shine { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+.animate-fadeSlideUp { animation: fadeSlideUp 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-fadeIn      { animation: fadeIn 0.25s ease-out both; }
 .animate-scaleIn     { animation: scaleIn 0.25s cubic-bezier(0.16,1,0.3,1) both; }
-.animate-viewEnter   { animation: viewEnter 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-viewEnter   { animation: viewEnter 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-sheetUp     { animation: sheetUp 0.32s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-pop         { animation: pop 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+.animate-toastIn     { animation: toastIn 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+.text-shine {
+  background: linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 2.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
