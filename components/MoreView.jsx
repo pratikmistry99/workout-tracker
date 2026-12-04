@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ChevronRight, Calculator, Download, Upload, LogOut, Pencil } from 'lucide-react';
+import { ChevronRight, Calculator, Download, Upload, LogOut, Pencil, Watch } from 'lucide-react';
 import { WORKOUT_COLORS } from '../data/workouts';
 import { PageHeader, Toggle } from './ui';
 
@@ -25,7 +25,7 @@ function Row({ Icon, label, hint, onClick, danger, right }) {
   );
 }
 
-export function MoreView({ user, workouts, settings, onSettings, onEditProgram, onPlates, onExport, onImport, onLogout }) {
+export function MoreView({ user, workouts, settings, onSettings, onEditProgram, onPlates, onExport, onImport, onLogout, google = {}, onConnectGoogle, onDisconnectGoogle }) {
   const fileRef = useRef(null);
   const initial = (user?.name || '?')[0].toUpperCase();
 
@@ -68,6 +68,30 @@ export function MoreView({ user, workouts, settings, onSettings, onEditProgram, 
               </button>
             ))}
           </div>
+        </div>
+      </Section>
+
+      <Section title="Google Health">
+        <div className="py-3.5 flex items-center gap-3.5">
+          <Watch className="w-5 h-5 text-zinc-500 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[15px] font-medium flex items-center gap-2">
+              Watch data
+              {google.connected && <span className="text-[10px] font-bold uppercase tracking-wider text-lime-400 bg-lime-400/10 px-1.5 py-0.5 rounded">Connected</span>}
+            </div>
+            <div className="text-xs text-zinc-500 mt-0.5">
+              {!google.checked ? 'Checking…'
+                : !google.configured ? 'Not set up on the server yet'
+                : google.connected ? 'Heart rate and calories are added when you finish a workout'
+                : google.reason === 'reconnect' ? 'Sign-in expired. Reconnect to keep syncing.'
+                : 'Add heart rate and calories from your watch to each workout'}
+            </div>
+          </div>
+          {google.configured && (google.connected ? (
+            <button onClick={onDisconnectGoogle} className="chip h-9">Disconnect</button>
+          ) : (
+            <button onClick={onConnectGoogle} className="chip chip-on h-9">{google.reason === 'reconnect' ? 'Reconnect' : 'Connect'}</button>
+          ))}
         </div>
       </Section>
 

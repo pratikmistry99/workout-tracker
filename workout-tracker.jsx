@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { WORKOUTS, DEFAULT_REST, getEffectiveWorkouts, getMuscles } from './data/workouts';
 import { nextWorkoutId, bestsByExercise, estimate1RM, isWorking } from './lib/training';
 import { unlockAudio, vibrate } from './lib/sound';
+import { googleStatus, googleConnect, googleDisconnect, fetchWorkoutHealth, ERROR_TEXT } from './lib/googleHealth';
 import { useAuth } from './hooks/useAuth';
 import { useWorkoutStorage } from './hooks/useWorkoutStorage';
 import { useWorkoutCustomizations } from './hooks/useWorkoutCustomizations';
@@ -30,7 +31,7 @@ export default function App() {
   const [settings, updateSettings] = useSettings();
 
   const userId = user?.userId || null;
-  const { data, persist } = useWorkoutStorage(userId);
+  const { data, persist, update } = useWorkoutStorage(userId);
   const { customs, saveCustoms, resetCustoms, replaceAllCustoms } = useWorkoutCustomizations(userId);
   const workouts = useMemo(() => getEffectiveWorkouts(customs), [customs]);
   const rest = useRestTimer({ sound: settings.sound, haptics: settings.vibrate });
@@ -44,6 +45,8 @@ export default function App() {
   const [plates, setPlates] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const [google, setGoogle] = useState({ checked: false, configured: false, connected: false });
+  const [healthSync, setHealthSync] = useState({}); // finishedAt -> { status, error }
 
   const history = data.history || [];
   const bodyweight = data.bodyweight || [];
@@ -59,6 +62,45 @@ export default function App() {
     setToast({ ...t, id: Date.now() });
     toastTimer.current = setTimeout(() => setToast(null), t.ms || 2800);
   }, []);
+
+  // ---- Google Health ----
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('google');
+    if (result) {
+      window.history.replaceState(null, '', window.location.pathname);
+      if (result === 'connected') showToast({ icon: '⌚', title: 'Google Health connected', body: 'Watch data will be added when you finish a workout' });
+      else showToast({ icon: '⚠️', title: 'Could not connect Google Health', body: ERROR_TEXT[params.get('reason')] || params.get('reason'), ms: 5000 });
+    }
+    googleStatus().then((r) => setGoogle({ checked: true, configured: !!r.configured, connected: !!r.connected, reason: r.reason }));
+  }, [user, showToast]);
+
+  const syncHealth = useCallback(async (session, { retryIfEmpty = false } = {}) => {
+    const key = session.finishedAt;
+    setHealthSync((m) => ({ ...m, [key]: { status: 'loading' } }));
+    const r = await fetchWorkoutHealth(session.startedAt || session.finishedAt - 3600000, session.finishedAt);
+    if (!r.ok) {
+      if (r.error === 'reconnect' || r.error === 'not_connected') setGoogle((g) => ({ ...g, connected: false, reason: r.error }));
+      setHealthSync((m) => ({ ...m, [key]: { status: 'done', error: r.error } }));
+      return;
+    }
+    const { ok, ...health } = r;
+    update((prev) => ({
+      ...prev,
+      history: (prev.history || []).map((h) => (h.finishedAt === key ? { ...h, health } : h)),
+    }));
+    setHealthSync((m) => ({ ...m, [key]: { status: 'done' } }));
+    // Watches usually upload a little after the workout ends: try once more.
+    if (!health.synced && retryIfEmpty) setTimeout(() => syncHealth(session), 90000);
+  }, [update]);
+
+  const connectGoogle = () => googleConnect();
+  const disconnectGoogle = async () => {
+    if (!confirm('Disconnect Google Health? Watch data already saved stays.')) return;
+    await googleDisconnect();
+    setGoogle((g) => ({ ...g, connected: false }));
+  };
 
   // ---- in-progress workout edits ----
   const updateActive = (workoutId, fn) => {
@@ -151,6 +193,7 @@ export default function App() {
     setCurrentWorkoutId(null);
     setSummaryId(finishedAt);
     window.scrollTo(0, 0);
+    if (google.connected) syncHealth(session, { retryIfEmpty: true });
   };
 
   const cancelWorkout = (workoutId) => {
@@ -260,10 +303,20 @@ export default function App() {
   } else if (summarySession) {
     showTabs = false;
     viewKey = 'summary';
-    content = <SummaryView session={summarySession} history={history} workouts={workouts} onDone={() => { setSummaryId(null); goTab('home'); }} />;
+    content = (
+      <SummaryView
+        session={summarySession}
+        history={history}
+        workouts={workouts}
+        google={google}
+        sync={healthSync[summarySession.finishedAt]}
+        onSync={() => syncHealth(summarySession)}
+        onDone={() => { setSummaryId(null); goTab('home'); }}
+      />
+    );
   } else if (tab === 'history') {
     viewKey = 'history';
-    content = <HistoryView history={history} workouts={workouts} onDelete={deleteSession} />;
+    content = <HistoryView history={history} workouts={workouts} onDelete={deleteSession} google={google} healthSync={healthSync} onSync={syncHealth} />;
   } else if (tab === 'progress' && exerciseId) {
     viewKey = `ex-${exerciseId}`;
     content = <ExerciseProgress exerciseId={exerciseId} history={history} workouts={workouts} onBack={() => setExerciseId(null)} />;
@@ -293,6 +346,9 @@ export default function App() {
         onExport={exportBackup}
         onImport={importBackup}
         onLogout={logout}
+        google={google}
+        onConnectGoogle={connectGoogle}
+        onDisconnectGoogle={disconnectGoogle}
       />
     );
   } else {

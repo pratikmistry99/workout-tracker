@@ -1,7 +1,7 @@
 // Offline support. Pages: network first, so a new deploy shows up right away,
 // with the cached copy as the fallback in a gym with no signal.
 // Hashed build assets and fonts: served from cache once fetched.
-const CACHE = 'workout-v2';
+const CACHE = 'workout-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -20,7 +20,8 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const res = await fetch(request);
-    if (res.ok) cache.put('/', res.clone());
+    // Only the app shell is cached, never other pages or redirects.
+    if (res.ok && !res.redirected && new URL(request.url).pathname === '/') cache.put('/', res.clone());
     return res;
   } catch {
     return (await cache.match('/')) || Response.error();
@@ -40,6 +41,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // Server functions (Google sign-in, watch data) must always hit the network.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request));

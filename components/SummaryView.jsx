@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Trophy, Clock, Layers, Dumbbell, Gauge, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { WORKOUT_COLORS, MUSCLES } from '../data/workouts';
 import { sessionStats, sessionPRs, muscleSets, formatDuration, formatVolume } from '../lib/training';
+import { HealthCard } from './HealthCard';
 
 function Stat({ Icon, label, value, sub }) {
   return (
@@ -14,7 +15,7 @@ function Stat({ Icon, label, value, sub }) {
   );
 }
 
-export function SummaryView({ session, history, workouts, onDone }) {
+export function SummaryView({ session, history, workouts, google, sync, onSync, onDone }) {
   const w = workouts[session.workoutId];
   const colors = WORKOUT_COLORS[session.workoutId] || {};
   const older = history.filter((h) => h.finishedAt < session.finishedAt);
@@ -57,6 +58,12 @@ export function SummaryView({ session, history, workouts, onDone }) {
           <div className="mt-1.5 text-xs text-zinc-500">{stats.avgRir <= 2 ? 'Good, close to failure' : 'Room to push harder'}</div>
         )} />
       </div>
+
+      {(google?.connected || session.health) && (
+        <div className="relative mb-4 animate-fadeSlideUp" style={{ animationDelay: '120ms' }}>
+          <HealthCard health={session.health} status={sync?.status} error={sync?.error} connected={google?.connected} onSync={onSync} />
+        </div>
+      )}
 
       {prs.length > 0 && (
         <div className="relative card p-4 mb-4 border-amber-400/30 bg-amber-400/[0.06] animate-fadeSlideUp" style={{ animationDelay: '160ms' }}>

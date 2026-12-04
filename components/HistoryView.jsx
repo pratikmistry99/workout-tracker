@@ -3,6 +3,7 @@ import { ChevronDown, Trash2 } from 'lucide-react';
 import { WORKOUT_COLORS } from '../data/workouts';
 import { formatDuration, formatVolume, sessionStats, weekStart } from '../lib/training';
 import { PageHeader } from './ui';
+import { HealthCard } from './HealthCard';
 
 const WEEKS = 12;
 const DAY = 86400000;
@@ -62,7 +63,7 @@ function Calendar({ history, workouts }) {
   );
 }
 
-function SessionDetail({ session, workouts, onDelete }) {
+function SessionDetail({ session, workouts, onDelete, google, sync, onSync }) {
   const entries = Object.entries(session.sets || {})
     .map(([exId, sets]) => [exId, sets.filter((s) => s.done)])
     .filter(([, sets]) => sets.length);
@@ -86,6 +87,9 @@ function SessionDetail({ session, workouts, onDelete }) {
           </div>
         ))
       )}
+      {(session.health || google?.connected) && (
+        <HealthCard health={session.health} status={sync?.status} error={sync?.error} connected={google?.connected} onSync={() => onSync(session)} />
+      )}
       {session.notes && <div className="text-sm text-zinc-400 italic whitespace-pre-wrap border-l-2 border-white/10 pl-3">{session.notes}</div>}
       <div className="flex justify-end">
         <button
@@ -99,7 +103,7 @@ function SessionDetail({ session, workouts, onDelete }) {
   );
 }
 
-export function HistoryView({ history, workouts, onDelete }) {
+export function HistoryView({ history, workouts, onDelete, google, healthSync = {}, onSync }) {
   const [openId, setOpenId] = useState(null);
 
   return (
@@ -125,12 +129,12 @@ export function HistoryView({ history, workouts, onDelete }) {
                       <span className="text-xs text-zinc-500">{new Date(h.finishedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
                     </div>
                     <div className="text-xs text-zinc-500 mt-0.5 font-mono tabular-nums">
-                      {st.working} sets · {formatVolume(st.volume)} lb{st.duration ? ` · ${formatDuration(st.duration)}` : ''}{st.avgRir !== null ? ` · RIR ${st.avgRir}` : ''}
+                      {st.working} sets · {formatVolume(st.volume)} lb{st.duration ? ` · ${formatDuration(st.duration)}` : ''}{st.avgRir !== null ? ` · RIR ${st.avgRir}` : ''}{h.health?.heartRate ? ` · ♥ ${h.health.heartRate.avg}` : ''}
                     </div>
                   </div>
                   <ChevronDown className={`w-4 h-4 text-zinc-600 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {isOpen && <SessionDetail session={h} workouts={workouts} onDelete={onDelete} />}
+                {isOpen && <SessionDetail session={h} workouts={workouts} onDelete={onDelete} google={google} sync={healthSync[h.finishedAt]} onSync={onSync} />}
               </div>
             );
           })}
