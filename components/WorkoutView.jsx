@@ -4,6 +4,7 @@ import { WORKOUT_COLORS } from '../data/workouts';
 import { formatClock } from '../lib/training';
 import { ExerciseCard } from './ExerciseCard';
 import { Sheet } from './ui';
+import { HeartChip, HeartRateSheet } from './LiveHeartRate';
 
 function ElapsedClock({ since }) {
   const [now, setNow] = useState(Date.now());
@@ -17,12 +18,13 @@ function ElapsedClock({ since }) {
 const emptySets = (n) => Array.from({ length: n }, () => ({ weight: '', reps: '', done: false }));
 
 export function WorkoutView({
-  workoutId, workout, active, lastSession, bests, exerciseNotes, settings,
+  workoutId, workout, active, lastSession, bests, exerciseNotes, settings, heartRate, onMaxHr, onConnectGoogle,
   onBack, onLogSet, onUpdateSet, onAddSet, onRemoveSet, onAddWarmups, onSetupNote,
   onNotesChange, onFinish, onCancel, onEditExercises, onPlates,
 }) {
   const colors = WORKOUT_COLORS[workoutId] || {};
   const [menu, setMenu] = useState(false);
+  const [hrOpen, setHrOpen] = useState(false);
   const cardRefs = useRef({});
 
   const setsFor = (ex) => active.sets[ex.id] || emptySets(ex.sets);
@@ -75,7 +77,7 @@ export function WorkoutView({
             <div className="text-xs text-zinc-500 mt-1 flex items-center gap-2">
               <ElapsedClock since={active.startedAt} />
               <span>·</span>
-              <span className="tabular-nums">{done}/{total} sets</span>
+              <span className="tabular-nums whitespace-nowrap">{done}/{total} sets</span>
             </div>
           </div>
           <button onClick={() => setMenu(true)} className="icon-btn" aria-label="Workout options">
@@ -85,7 +87,8 @@ export function WorkoutView({
             Finish
           </button>
         </div>
-        <div className="flex gap-1 mt-3" aria-hidden>
+        <div className="flex items-center gap-3 mt-3">
+        <div className="flex gap-1 flex-1" aria-hidden>
           {workout.exercises.map((ex) => {
             const sets = setsFor(ex).filter((s) => s.type !== 'warmup');
             const d = sets.filter((s) => s.done).length;
@@ -101,6 +104,12 @@ export function WorkoutView({
               </button>
             );
           })}
+        </div>
+          {heartRate && (heartRate.google.connected || heartRate.ble.supported || onConnectGoogle) && (
+            <div className="text-xs text-zinc-400 flex-shrink-0">
+              <HeartChip hr={heartRate} maxHr={settings.maxHr} onClick={() => setHrOpen(true)} />
+            </div>
+          )}
         </div>
       </header>
 
@@ -158,6 +167,16 @@ export function WorkoutView({
             </button>
           </div>
         </Sheet>
+      )}
+      {hrOpen && heartRate && (
+        <HeartRateSheet
+          hr={heartRate}
+          maxHr={settings.maxHr}
+          startedAt={active.startedAt}
+          onMaxHr={onMaxHr}
+          onConnectGoogle={onConnectGoogle}
+          onClose={() => setHrOpen(false)}
+        />
       )}
     </div>
   );

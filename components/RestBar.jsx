@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Maximize2 } from 'lucide-react';
+import { RestHeart } from './LiveHeartRate';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -18,7 +19,7 @@ function Ring({ pct, size = 260, stroke = 14 }) {
   );
 }
 
-export function RestBar({ seconds, initial, aboveTabs, nextUp, onDismiss, onAdd, onSub }) {
+export function RestBar({ seconds, initial, aboveTabs, nextUp, heartRate, maxHr, onDismiss, onAdd, onSub }) {
   const [big, setBig] = useState(false);
   const pct = initial > 0 ? Math.max(0, Math.min(100, (seconds / initial) * 100)) : 0;
   const urgent = seconds <= 10;
@@ -34,7 +35,8 @@ export function RestBar({ seconds, initial, aboveTabs, nextUp, onDismiss, onAdd,
             <div className="text-xs text-zinc-500 mt-2 font-mono">of {fmt(initial)}</div>
           </div>
         </div>
-        {nextUp && <div className="mt-8 text-center text-sm text-zinc-400">Next: <span className="text-zinc-100 font-semibold">{nextUp}</span></div>}
+        {heartRate && <div className="mt-6"><RestHeart hr={heartRate} maxHr={maxHr} big /></div>}
+        {nextUp && <div className="mt-6 text-center text-sm text-zinc-400">Next: <span className="text-zinc-100 font-semibold">{nextUp}</span></div>}
         <div className="flex gap-3 mt-10 w-full max-w-xs">
           <button onClick={onSub} className="btn-ghost flex-1 h-16 text-lg font-mono">−15</button>
           <button onClick={onAdd} className="btn-ghost flex-1 h-16 text-lg font-mono">+30</button>
@@ -61,7 +63,10 @@ export function RestBar({ seconds, initial, aboveTabs, nextUp, onDismiss, onAdd,
                 <div className="label text-[10px]">Rest</div>
                 <div className={`num text-[32px] font-bold leading-none ${urgent ? 'text-lime-300' : 'text-zinc-50'}`} role="timer">{fmt(seconds)}</div>
               </div>
-              {nextUp && <div className="text-xs text-zinc-400 truncate min-w-0">Next · <span className="text-zinc-200">{nextUp}</span></div>}
+              <div className="min-w-0 space-y-0.5">
+                {heartRate && <RestHeart hr={heartRate} maxHr={maxHr} />}
+                {nextUp && <div className="text-xs text-zinc-400 truncate">Next · <span className="text-zinc-200">{nextUp}</span></div>}
+              </div>
               <Maximize2 className="w-3.5 h-3.5 text-zinc-600 flex-shrink-0 ml-auto" />
             </button>
             <button onClick={onSub} className="btn h-12 px-3 rounded-xl bg-white/[0.07] active:bg-white/15 text-sm font-mono text-zinc-200">−15</button>

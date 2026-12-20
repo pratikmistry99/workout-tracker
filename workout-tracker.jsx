@@ -9,6 +9,8 @@ import { useWorkoutCustomizations } from './hooks/useWorkoutCustomizations';
 import { useRestTimer } from './hooks/useRestTimer';
 import { useSettings } from './hooks/useSettings';
 import { useWakeLock } from './hooks/useWakeLock';
+import { useLiveHeartRate } from './hooks/useLiveHeartRate';
+import { summarizeSamples } from './lib/heartRate';
 import { SplashScreen } from './components/SplashScreen';
 import { LoginView } from './components/LoginView';
 import { HomeView } from './components/HomeView';
@@ -59,6 +61,10 @@ export default function App() {
   const inWorkout = !!(currentWorkoutId && data.active?.[currentWorkoutId]);
   useWakeLock(settings.wakeLock && inWorkout);
 
+  // Heart rate follows the open workout, or any running one if you stepped back to Today.
+  const runningStart = (currentWorkoutId && data.active?.[currentWorkoutId]?.startedAt)
+    || Object.values(data.active || {}).map((a) => a.startedAt).filter(Boolean).sort().pop() || null;
+
   const showToast = useCallback((t) => {
     clearTimeout(toastTimer.current);
     setToast({ ...t, id: Date.now() });
@@ -98,6 +104,8 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [google.connected, loadReadiness]);
 
+  const liveHr = useLiveHeartRate({ startedAt: runningStart, visible: inWorkout, googleConnected: google.connected });
+
   const syncHealth = useCallback(async (session, { retryIfEmpty = false } = {}) => {
     const key = session.finishedAt;
     setHealthSync((m) => ({ ...m, [key]: { status: 'loading' } }));
@@ -110,7 +118,7 @@ export default function App() {
     const { ok, ...health } = r;
     update((prev) => ({
       ...prev,
-      history: (prev.history || []).map((h) => (h.finishedAt === key ? { ...h, health } : h)),
+      history: (prev.history || []).map((h) => (h.finishedAt === key && (health.synced || !h.health?.synced) ? { ...h, health } : h)),
     }));
     setHealthSync((m) => ({ ...m, [key]: { status: 'done' } }));
     // Watches usually upload a little after the workout ends: try once more.
@@ -199,6 +207,9 @@ export default function App() {
       exerciseNames: Object.fromEntries(exs.map((e) => [e.id, e.name])),
       exerciseMuscles: Object.fromEntries(exs.map((e) => [e.id, getMuscles(e)])),
     };
+    // Heart rate recorded live during the workout. Google's full data replaces it on sync.
+    const heartRate = summarizeSamples(liveHr.samplesFor(active.startedAt), active.startedAt);
+    if (heartRate) session.health = { synced: true, source: 'live', fetchedAt: finishedAt, heartRate, exercise: null, calories: null };
 
     // "Last time" uses straight working sets only, so set N lines up with set N.
     const lastSession = { ...data.lastSession };
@@ -308,6 +319,9 @@ export default function App() {
         bests={bests}
         exerciseNotes={exerciseNotes}
         settings={settings}
+        heartRate={liveHr}
+        onMaxHr={(maxHr) => updateSettings({ maxHr })}
+        onConnectGoogle={google.configured && !google.connected ? connectGoogle : null}
         onBack={() => setCurrentWorkoutId(null)}
         onLogSet={logSet}
         onUpdateSet={(exId, idx, patch) => writeSets(wid, exId, (arr) => arr.map((s, i) => (i === idx ? { ...s, ...patch } : s)))}
@@ -408,6 +422,8 @@ export default function App() {
           initial={rest.initial}
           aboveTabs={showTabs}
           nextUp={nextUp}
+          heartRate={runningStart ? liveHr : null}
+          maxHr={settings.maxHr}
           onDismiss={rest.stop}
           onAdd={() => rest.adjust(30)}
           onSub={() => rest.adjust(-15)}

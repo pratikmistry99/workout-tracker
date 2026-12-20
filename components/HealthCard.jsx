@@ -12,7 +12,7 @@ const ZONES = [
 
 // Heart rate over the workout, one point per minute. Single series, so no legend;
 // tap/drag shows the value at that minute.
-function HeartRateChart({ series, avg }) {
+export function HeartRateChart({ series, avg }) {
   const ref = useRef(null);
   const [hover, setHover] = useState(null);
   const W = 320, H = 110, PAD = { l: 28, r: 8, t: 8, b: 18 };
@@ -119,7 +119,7 @@ export function HealthCard({ health, status, error, connected, onSync, compact =
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between mb-3">
-        <span className="label flex items-center gap-1.5"><Watch className="w-3.5 h-3.5" /> Google Health</span>
+        <span className="label flex items-center gap-1.5"><Watch className="w-3.5 h-3.5" /> {health.source === 'live' ? 'Heart rate · recorded live' : 'Google Health'}</span>
         {connected && (
           <button onClick={onSync} aria-label="Refresh watch data" className="p-1.5 -m-1.5 text-zinc-600 active:text-zinc-300"><RefreshCw className="w-3.5 h-3.5" /></button>
         )}

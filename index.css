@@ -66,6 +66,8 @@
 .animate-sheetUp     { animation: sheetUp 0.32s cubic-bezier(0.16,1,0.3,1) backwards; }
 .animate-pop         { animation: pop 0.35s cubic-bezier(0.16,1,0.3,1) backwards; }
 .animate-toastIn     { animation: toastIn 0.35s cubic-bezier(0.16,1,0.3,1) backwards; }
+@keyframes heartbeat { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.28); } 25% { transform: scale(0.96); } }
+.animate-heartbeat   { animation: heartbeat 1s ease-out infinite; transform-origin: center; }
 .text-shine {
   background: linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24);
   background-size: 200% 100%;

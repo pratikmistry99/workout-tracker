@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   wakeLock: true, // keep the screen on during a workout
   autoRest: true, // start the rest timer when a set is logged
   weightStep: 5,
+  maxHr: 190, // for heart rate zones
 };
 
 function load() {

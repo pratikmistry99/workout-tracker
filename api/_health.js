@@ -183,3 +183,11 @@ export function computeReadiness({ today, hrv = [], rhr = [], sleep = [] }) {
   const level = score >= 70 ? 'high' : score >= 45 ? 'moderate' : 'low';
   return { date: today, score, level, confidence: Math.round((wsum / 1) * 100), parts };
 }
+
+// Raw heart-rate data points -> [[ms, bpm], ...] sorted by time.
+export function hrSamples(points = []) {
+  return points
+    .map((p) => [ms(p.heartRate?.sampleTime?.physicalTime), parseInt(p.heartRate?.beatsPerMinute, 10)])
+    .filter(([t, bpm]) => t > 0 && bpm > 0)
+    .sort((a, b) => a[0] - b[0]);
+}
